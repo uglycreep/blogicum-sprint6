@@ -1,0 +1,7 @@
+{% if post.category_id %}
+  <a class="text-muted" href="{% url 'blog:category_posts' post.category_id %}">
+    {{ post.category.title }}
+  </a>
+{% else %}
+  «Без категории»
+{% endif %}
