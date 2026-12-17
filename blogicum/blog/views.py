@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -10,7 +11,7 @@ from .forms import CommentForm, PostForm, ProfileForm
 from .models import Category, Comment, Post, User
 
 
-def published():
+def publication_conditions():
     # время проверяем при каждом запросе
     return Q(
         is_published=True,
@@ -19,19 +20,25 @@ def published():
     )
 
 
-def post_page(request, posts):
-    # загружаем данные для всех карточек сразу
-    posts = posts.select_related('author', 'category', 'location').annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date', '-id')
+def get_posts(posts, *, published_only=True):
+    if published_only:
+        posts = posts.filter(publication_conditions())
+    return (
+        posts.select_related('author', 'category', 'location')
+        .annotate(comment_count=Count('comments'))
+        .order_by('-pub_date', '-id')
+    )
+
+
+def paginate(request, posts):
     paginator = Paginator(posts, POSTS_BY_PAGE)
     return paginator.get_page(request.GET.get('page'))
 
 
 def index(request):
-    posts = Post.objects.filter(published())
+    posts = get_posts(Post.objects.all())
     return render(request, 'blog/index.html', {
-        'page_obj': post_page(request, posts),
+        'page_obj': paginate(request, posts),
     })
 
 
@@ -39,22 +46,22 @@ def category_posts(request, category_id):
     category = get_object_or_404(
         Category, pk=category_id, is_published=True
     )
-    posts = category.posts.filter(published())
+    posts = get_posts(category.posts.all())
     return render(request, 'blog/category.html', {
         'category': category,
-        'page_obj': post_page(request, posts),
+        'page_obj': paginate(request, posts),
     })
 
 
 def profile(request, username):
     author = get_object_or_404(User, username=username)
-    posts = author.posts.all()
     # только хозяин профиля видит свои скрытые и будущие записи
-    if request.user != author:
-        posts = posts.filter(published())
+    posts = get_posts(
+        author.posts.all(), published_only=request.user != author
+    )
     return render(request, 'blog/profile.html', {
         'profile': author,
-        'page_obj': post_page(request, posts),
+        'page_obj': paginate(request, posts),
     })
 
 
@@ -67,13 +74,6 @@ def edit_profile(request):
     return render(request, 'blog/user.html', {'form': form})
 
 
-def visible_post(request, post_id):
-    posts = Post.objects.select_related('author', 'category', 'location')
-    return get_object_or_404(
-        posts, published() | Q(author_id=request.user.id), pk=post_id
-    )
-
-
 def show_post(request, post, form):
     return render(request, 'blog/detail.html', {
         'post': post,
@@ -83,7 +83,12 @@ def show_post(request, post, form):
 
 
 def post_detail(request, post_id):
-    post = visible_post(request, post_id)
+    posts = Post.objects.select_related('author', 'category', 'location')
+    post = get_object_or_404(
+        posts.annotate(is_public=publication_conditions()), pk=post_id
+    )
+    if request.user != post.author and not post.is_public:
+        raise Http404
     return show_post(request, post, CommentForm())
 
 
@@ -125,7 +130,9 @@ def delete_post(request, post_id):
 @login_required
 @require_POST
 def add_comment(request, post_id):
-    post = visible_post(request, post_id)
+    post = get_object_or_404(
+        Post, publication_conditions() | Q(author=request.user), pk=post_id
+    )
     form = CommentForm(request.POST)
     if form.is_valid():
         comment = form.save(commit=False)

@@ -6,7 +6,13 @@ from .models import Comment, Post, User
 class PostForm(forms.ModelForm):
     class Meta:
         model = Post
-        fields = ('title', 'text', 'pub_date', 'image', 'location', 'category')
+        fields = (
+            'title', 'text', 'pub_date', 'image', 'location', 'category',
+            'is_published',
+        )
+        help_texts = {
+            'is_published': 'Снимите галочку, чтобы сохранить черновик.',
+        }
         widgets = {
             'pub_date': forms.DateTimeInput(
                 format='%Y-%m-%dT%H:%M',
