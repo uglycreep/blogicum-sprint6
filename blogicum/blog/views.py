@@ -3,21 +3,11 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.constants import POSTS_BY_PAGE
 from .forms import CommentForm, PostForm, ProfileForm
-from .models import Category, Comment, Post, User
-
-
-def publication_conditions():
-    # время проверяем при каждом запросе
-    return Q(
-        is_published=True,
-        category__is_published=True,
-        pub_date__lte=timezone.now(),
-    )
+from .models import Category, Comment, Post, User, publication_conditions
 
 
 def get_posts(posts, *, published_only=True):

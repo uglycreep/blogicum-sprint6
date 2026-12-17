@@ -1,10 +1,20 @@
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.utils import timezone
 
 from core.constants import FIELDS_MAX_LENGTH, STR_LENGTH
 from core.models import PublishedAndCreatedAt
 
 User = get_user_model()
+
+
+def publication_conditions():
+    # для сайта и админки действуют одни и те же условия публикации
+    return models.Q(
+        is_published=True,
+        category__is_published=True,
+        pub_date__lte=timezone.now(),
+    )
 
 
 class Category(PublishedAndCreatedAt):
