@@ -1,0 +1,21 @@
+{% extends "admin/change_list.html" %}
+
+{% block search %}
+  {{ block.super }}
+  {% if post_batches %}
+    <form method="post" class="actions">
+      {% csrf_token %}
+      <label for="restore_batch">Снято в этом сеансе</label>
+      <select id="restore_batch" name="restore_batch" required>
+        <option value="">Выберите действие</option>
+        {% for key, batch in post_batches.items %}
+          <option value="{{ key }}">
+            Опубликовать снова — {{ batch.time }} ({{ batch.versions|length }} шт.)
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="button">Выполнить</button>
+      <p class="help">Записи, изменённые автором после снятия, останутся скрытыми.</p>
+    </form>
+  {% endif %}
+{% endblock %}
